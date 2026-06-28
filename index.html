@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Misi Penyelamat Zaman Air Batu</title>
+    <style>
+        :root {
+            --primary-blue: #00d2ff;
+            --deep-blue: #003366;
+            --ice-white: #f0f8ff;
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.25);
+            --text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #0d2b45 0%, #030a16 100%);
+            color: var(--ice-white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Canvas background behind game UI */
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Crack overlay for incorrect animation */
+        #crackOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+            display: none;
+            opacity: 0.8;
+        }
+
+        /* Master Viewport Container */
+        .game-viewport {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 100%;
+            max-height: 650px;
+            z-index: 2;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Glassmorphism Screens */
+        .screen {
+            width: 100%;
+            height: 100%;
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 2px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 30px;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            overflow-y: auto;
+            text-align: center;
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Typography & Global Layouts */
+        h1 {
+            font-size: 2.2rem;
+            text-shadow: var(--text-shadow);
+            color: #ffffff;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            font-size: 1.4rem;
+            color: var(--primary-blue);
+            text-shadow: var(--text-shadow);
+            margin-bottom: 15px;
+        }
+
+        p {
+            font-size: 1.1rem;
+            text-shadow: var(--text-shadow);
+            line-height: 1.5;
+        }
+
+        /* Buttons styling */
+        .btn {
+            background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0,198,255,0.4);
+            margin: 10px;
+            outline: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 6px 20px rgba(0,198,255,0.6);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .btn:disabled {
+            background: #556677;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Inputs */
+        .input-field {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 12px 20px;
+            font-size: 1.1rem;
+            color: white;
+            outline: none;
+            text-align: center;
+            margin: 15px 0;
+            width: 80%;
+            max-width: 300px;
+        }
+        .input-field::placeholder { color: #cccccc; }
+
+        /* HUD top bar */
+        .hud-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .hud-item {
+            background: rgba(0,0,0,0.3);
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid var(--glass-border);
+        }
+
+        /* Progress tracker */
+        .progress-container {
+            width: 100%;
+            background: rgba(255,255,255,0.1);
+            height: 14px;
+            border-radius: 7px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #00f2fe 0%, #4facfe 100%);
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Game Layout Matrix */
+        .quiz-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            justify-content: center;
+        }
+
+        .question-box {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 16px;
+            font-size: 1.05rem;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: var(--primary-blue);
+            transform: translateX(3px);
+        }
+
+        .option-btn.correct {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%) !important;
+            border-color: #38ef7d;
+            animation: pulseCorrect 0.3s ease-in-out 2;
+        }
+
+        .option-btn.wrong {
+            background: linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%) !important;
+            border-color: #ef473a;
+        }
+
+        @keyframes pulseCorrect {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        /* Action Utilities bar */
+        .utility-bar {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        /* Feedback Popup Layer */
+        .feedback-overlay {
+            position: absolute;
+            top: 15%;
+            left: 5%;
+            width: 90%;
+            height: 75%;
+            background: rgba(5, 22, 46, 0.95);
+            border: 3px solid var(--primary-blue);
+            border-radius: 20px;
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 25px;
+            box-shadow: 0 0 30px rgba(0, 210, 255, 0.5);
+            animation: popUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popUp {
+            from { transform: scale(0.7); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .feedback-title {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .feedback-title.success { color: #38ef7d; }
+        .feedback-title.fail { color: #ef473a; }
+        .feedback-text { font-size: 1.15rem; margin-bottom: 15px; line-height: 1.6; }
+
+        /* Power-Up Alerts indicator */
+        .powerup-indicator {
+            background: linear-gradient(135deg, #f5af19 0%, #f12711 100%);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: none;
+            animation: bounce 1s infinite alternate;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+
+        /* Screen Shake Target class */
+        .shake {
+            animation: shakeAnim 0.4s ease-in-out;
+        }
+        @keyframes shakeAnim {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        /* Gallery Grid Layout */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .gallery-card {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.3s;
+        }
+        .gallery-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255,255,255,0.15);
+        }
+
+        .gallery-svg {
+            width: 90px;
+            height: 90px;
+            margin-bottom: 10px;
+        }
+
+        .gallery-card h4 {
+            color: var(--primary-blue);
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+
+        .gallery-card p {
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+
+        /* Leaderboard table */
+        .leaderboard-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 0.95rem;
+        }
+        .leaderboard-tbl th, .leaderboard-tbl td {
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            text-align: left;
+        }
+        .leaderboard-tbl th { color: var(--primary-blue); }
+
+        /* Dynamic Canvas preview hidden element */
+        #certCanvas { display: none; }
+
+        /* Responsiveness Media Settings */
+        @media (max-width: 768px) {
+            h1 { font-size: 1.7rem; }
+            h2 { font-size: 1.1rem; }
+            .options-grid { grid-template-columns: 1fr; gap: 10px; }
+            .option-btn { padding: 12px; font-size: 0.95rem; }
+            .screen { padding: 20px; }
+            .gallery-grid { grid-template-columns: 1fr; }
+            .feedback-overlay { top: 5%; height: 90%; }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            .game-viewport { max-height: 100%; }
+            h1 { font-size: 1.4rem; margin-bottom: 2px; }
+            .options-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .option-btn { padding: 8px; font-size: 0.85rem; }
+            .hud-bar { margin-bottom: 5px; }
+            .question-box { margin-bottom: 10px; min-height: auto; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+    <svg id="crackOverlay" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M50,0 L45,25 L55,45 L40,65 L60,85 L50,100 M20,40 L45,25 M80,55 L55,45 M40,65 L10,75 M60,85 L90,80" stroke="#a0e0ff" stroke-width="1.5" fill="none"/>
+    </svg>
+
+    <div class="game-viewport" id="viewport">
+
+        <div class="screen active" id="screenStart">
+            <div>
+                <h1>❄️ Misi Penyelamat<br>Zaman Air Batu</h1>
+                <h2>"Selamatkan sejarah bumi dengan menjawab semua cabaran!"</h2>
+            </div>
+            
+            <div style="margin: 20px 0;">
+                <svg class="gallery-svg" viewBox="0 0 100 100" style="width:140px; height:140px;">
+                    <circle cx="50" cy="50" r="40" stroke="#00d2ff" stroke-width="4" fill="none" stroke-dasharray="10 5" opacity="0.8">
+                        <animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="10s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="50" cy="50" r="30" stroke="#ffffff" stroke-width="2" fill="none" stroke-dasharray="5 5" opacity="0.6">
+                        <animateTransform attributeName="transform" type="rotate" from="360 50 50" to="0 50 50" dur="6s" repeatCount="indefinite"/>
+                    </circle>
+                    <polygon points="50,25 70,65 30,65" fill="#0072ff" opacity="0.7"/>
+                    <circle cx="50" cy="50" r="10" fill="#00f2fe"/>
+                </svg>
+                <p style="max-width: 500px; margin: 15px auto; font-size: 0.95rem; color: #d0e0f0;">
+                    Anda ialah seorang penjelajah masa yang terkandas di Zaman Air Batu akibat kerosakan mesin masa. 
+                    Buka 10 Pintu Masa dengan menjawab cabaran sejarah bumi untuk kembali ke masa kini!
+                </p>
+            </div>
+
+            <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <input type="text" id="playerNameInput" class="input-field" placeholder="Masukkan Nama Anda" maxlength="15" autocomplete="off">
+                <button class="btn" id="btnStartGame">Mula Pengembaraan 🧭</button>
+            </div>
+        </div>
+
+        <div class="screen" id="screenQuiz">
+            <div class="hud-bar">
+                <div class="hud-item" id="hudProgress">🚪 Pintu: 1/10</div>
+                <div class="hud-item" id="hudTimer" style="color: #ff9f43;">⏱️ 20s</div>
+                <div class="powerup-indicator" id="powerupIndicator">⭐ Double Score</div>
+                <div class="hud-item" id="hudScore" style="color: #00ffcc;">🏆 000</div>
+                <div class="hud-item" id="hudLives" style="color: #ff4757;">❤️❤️❤️</div>
+            </div>
+
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <div class="quiz-container">
+                <div class="question-box" id="questionText">Memuatkan soalan...</div>
+                <div class="options-grid" id="optionsGrid">
+                    </div>
+            </div>
+
+            <div class="utility-bar">
+                <button class="btn" id="btnHint" style="background: linear-gradient(135deg, #f1c40f, #f39c12);">💡 Padam 2 Jawapan (<span id="hintCount">3</span>)</button>
+            </div>
+
+            <div class="feedback-overlay" id="feedbackOverlay">
+                <div class="feedback-title" id="feedbackTitle">Betul!</div>
+                <div id="feedbackIllustration" style="margin: 10px 0;"></div>
+                <div class="feedback-text" id="feedbackExplanation">Penjelasan ilmu di sini...</div>
+                <button class="btn" id="btnNextQuestion">Seterusnya ➡️</button>
+            </div>
+        </div>
+
+        <div class="screen" id="screenGameOver">
+            <div>
+                <h1 style="color:#ef473a;">Masa Depan Terkunci! ❌</h1>
+                <h2>Mesin masa kehabisan tenaga sepenuhnya. Anda terkandas di zaman purba.</h2>
+            </div>
+
+            <div style="margin: 20px 0;">
+                <svg class="gallery-svg" viewBox="0 0 100 100" style="width:120px; height:120px;">
+                    <circle cx="50" cy="50" r="40" fill="#223344" stroke="#ef473a" stroke-width="4"/>
+                    <path d="M30,30 L70,70 M70,30 L30,70" stroke="#ef473a" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <div>
+                <p id="gameOverScoreText" style="font-size:1.3rem; font-weight:bold;"></p>
+                <button class="btn" id="btnRestartGame" style="background: linear-gradient(135deg, #f857a6, #ff5858);">Cuba Lagi 🔄</button>
+            </div>
+        </div>
+
+        <div class="screen" id="screenResult">
+            <div>
+                <h1 style="color: #38ef7d;">Misi Berjaya! 🎉</h1>
+                <h2>Anda telah berjaya pulang ke masa kini!</h2>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 16px; width: 100%; max-width: 450px;">
+                <p id="resPlayerName" style="font-weight: bold; font-size: 1.2rem;"></p>
+                <p id="resScore" style="font-size: 1.4rem; color: #00f2fe; margin: 5px 0; font-weight: bold;"></p>
+                <div id="resStars" style="font-size: 1.8rem; margin: 5px 0; color: #f1c40f;">⭐⭐⭐</div>
+                <p id="resPerformance" style="font-size: 1.1rem; font-weight: bold; color: #fff; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 8px; inline-size: max-content; margin: 5px auto;"></p>
+            </div>
+
+            <div style="width: 100%; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;">
+                <button class="btn" id="btnGenerateCert">Sijil Pencapaian 📜</button>
+                <button class="btn" id="btnOpenGallery" style="background: linear-gradient(135deg, #11998e, #38ef7d);">Galeri Ilmu 🦣</button>
+                <button class="btn" id="btnViewLeaderboard" style="background: linear-gradient(135deg, #6441a5, #2a0845);">Kedudukan 🏆</button>
+            </div>
+        </div>
+
+        <div class="screen" id="screenCertificate">
+            <h1>Sijil Tamat Misi</h1>
+            <p>Sijil anda telah dijana di bawah menggunakan sistem Canvas pintar.</p>
+            
+            <div style="width:100%; display:flex; justify-content:center; margin: 15px 0;">
+                <canvas id="certCanvas" width="800" height="600" style="width:100%; max-width:400px; display:block; border-radius:10px; box-shadow: 0 4px 10px rgba(0,0,0,0.5);"></canvas>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="btnDownloadCert">Muat Turun PNG 💾</button>
+                <button class="btn" id="btnCertBack" style="background:#556677;">Kembali ↩️</button>
+            </div>
+        </div>
+
+        <div class="screen" id="screenLeaderboard">
+            <h1>🏆 Papan Pendahulu</h1>
+            <h2>10 Pengembara Masa Terunggul</h2>
+
+            <div style="width: 100%; max-height: 250px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius:12px; padding: 10px;">
+                <table class="leaderboard-tbl" id="leaderboardTable">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Nama</th>
+                            <th>Skor</th>
+                            <th>Tarikh</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <button class="btn" id="btnLeaderboardBack">Kembali Mula 🏠</button>
+        </div>
+
+        <div class="screen" id="screenGallery">
+            <h1>🦣 Galeri Zaman Air Batu</h1>
+            <p style="font-size:0.9rem; margin-bottom:10px;">Tahniah! Anda telah membuka kunci ensiklopedia mini zaman purba.</p>
+
+            <div class="gallery-grid" id="galleryGrid">
+                </div>
+
+            <button class="btn" id="btnGalleryBack" style="margin-top:15px;">Kembali Selesai ↩️</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- AUDIO ENGINE SPECIFICATION (Web Audio API Synthesizer synth engine) ---
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playCorrect() {
+                this.init();
+                let osc1 = this.ctx.createOscillator();
+                let osc2 = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                
+                osc1.frequency.setValueAtTime(523.25, this.ctx.currentTime); // C5
+                osc1.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.1); // E5
+                osc1.frequency.setValueAtTime(783.99, this.ctx.currentTime + 0.2); // G5
+                osc1.frequency.setValueAtTime(1046.50, this.ctx.currentTime + 0.3); // C6
+
+                osc2.frequency.setValueAtTime(1046.50, this.ctx.currentTime + 0.3);
+                
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.6);
+                
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc1.start();
+                osc2.start();
+                osc1.stop(this.ctx.currentTime + 0.6);
+                osc2.stop(this.ctx.currentTime + 0.6);
+            },
+            playWrong() {
+                this.init();
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(70, this.ctx.currentTime + 0.4);
+                
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.45);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.45);
+            },
+            playVictory() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
+                notes.forEach((freq, idx) => {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.15, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.15);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.15);
+                });
+            }
+        };
+
+        // --- GLOBAL DATA & ARCHITECTURE DEFINITION ---
+        const questionsData = [
+            {
+                q: "Apakah maksud zaman air batu?",
+                a: ["Zaman dinosaur hidup", "Zaman di mana bumi dilitupi oleh ais tebal", "Zaman manusia moden", "Zaman gunung berapi"],
+                correct: 1,
+                exp: "Zaman Air Batu ialah zaman ketika sebahagian besar permukaan bumi dilitupi ais yang sangat tebal akibat penurunan suhu global.",
+                type: "glacier"
+            },
+            {
+                q: "Apakah nama proses pencairan ais?",
+                a: ["Hakisan", "Pengglasieran", "Pemendapan", "Luluhawa"],
+                correct: 1,
+                exp: "Pengglasieran berlaku apabila suhu bumi meningkat menyebabkan lapisan ais yang luas mula mencair dan bergerak perlahan.",
+                type: "glacier"
+            },
+            {
+                q: "Mengapakah proses pengglasieran berlaku?",
+                a: ["Gempa bumi", "Hujan lebat", "Peningkatan suhu bumi", "Letusan gunung berapi"],
+                correct: 2,
+                exp: "Peningkatan suhu bumi yang berpunca daripada perubahan pancaran matahari atau aktiviti tektonik memicu pencairan glasier.",
+                type: "glacier"
+            },
+            {
+                q: "Apakah kesan pencairan ais?",
+                a: ["Paras air laut meningkat", "Gunung menjadi tinggi", "Sungai menjadi sempit", "Hutan bertambah"],
+                correct: 0,
+                exp: "Apabila jutaan tan ais mencair dari daratan, air tersebut mengalir masuk ke lautan lalu menyebabkan paras air laut dunia meningkat secara drastik.",
+                type: "glacier"
+            },
+            {
+                q: "Apa yang berlaku jika paras air laut meningkat?",
+                a: ["Daratan bertambah", "Daratan berkurang", "Bukit menjadi tinggi", "Cuaca menjadi sejuk"],
+                correct: 1,
+                exp: "Peningkatan paras air laut menenggelamkan kawasan rendah, menyebabkan keluasan dataran atau daratan di bumi berkurang.",
+                type: "glacier"
+            },
+            {
+                q: "Mengapakah dataran berkurang pada Epok Holosen?",
+                a: ["Dilitupi salji", "Ditenggelami air", "Ditumbuhi hutan", "Dilanda ribut"],
+                correct: 1,
+                exp: "Pada Epok Holosen, kecairan ais yang berterusan menyebabkan pentas Sunda ditenggelami air lalu membentuk pulau-pulau kecil di Asia Tenggara.",
+                type: "glacier"
+            },
+            {
+                q: "Pada epok manakah suhu bumi paling sejuk?",
+                a: ["Holosen", "Mesolitik", "Neolitik", "Pleistosen"],
+                correct: 3,
+                exp: "Epok Pleistosen ialah tempoh di mana suhu bumi berada pada tahap sangat rendah, dan glasiers meliputi sebahagian besar hemisfera utara.",
+                type: "pleistosen"
+            },
+            {
+                q: "Pada epok manakah kita berada sekarang?",
+                a: ["Holosen", "Pleistosen", "Paleolitik", "Mesolitik"],
+                correct: 0,
+                exp: "Kita kini hidup dalam Epok Holosen, iaitu epok yang bermula kira-kira 11,700 tahun yang lalu dengan iklim yang lebih stabil dan panas.",
+                type: "holosen"
+            },
+            {
+                q: "Apakah ciri mamot yang membolehkan ia tinggal di zaman air batu?",
+                a: ["Berkaki panjang", "Berbulu tebal", "Bersayap", "Bertanduk besar"],
+                correct: 1,
+                exp: "Mamot (Mammoth) mempunyai bulu yang sangat tebal serta lapisan lemak tebal di bawah kulit untuk menahan cuaca ekstrem yang membeku.",
+                type: "mammoth"
+            },
+            {
+                q: "Mengapakah Smilodon pupus?",
+                a: ["Diburu manusia", "Gempa bumi", "Perubahan suhu bumi", "Kehabisan makanan laut"],
+                correct: 2,
+                exp: "Perubahan suhu bumi yang semakin panas mengubah habitat rumput savanna dan menyebabkan kepupusan haiwan herbivor besar, lalu Smilodon kehilangan sumber makanan utama mereka.",
+                type: "smilodon"
+            }
+        ];
+
+        const galleryData = [
+            {
+                id: "mammoth",
+                title: "🦣 Mamot (Mammoth)",
+                facts: "Haiwan gergasi berbulu lebat dan mempunyai gading melengkung panjang. Pupus pada akhir Epok Pleistosen disebabkan perubahan iklim mendadak dan aktiviti pemburuan.",
+                svg: `<svg viewBox="0 0 100 100" class="gallery-svg"><ellipse cx="50" cy="55" rx="30" ry="25" fill="#5c4033"/><circle cx="75" cy="45" r="18" fill="#4a3329"/><rect x="30" y="65" width="10" height="20" fill="#4a3329"/><rect x="45" y="68" width="10" height="18" fill="#4a3329"/><rect x="65" y="65" width="10" height="20" fill="#4a3329"/><path d="M85,45 Q95,45 90,65 Q85,65 80,50" fill="none" stroke="#fff" stroke-width="4"/><path d="M78,50 Q75,75 68,70" fill="none" stroke="#4a3329" stroke-width="5" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: "smilodon",
+                title: "🐅 Harimau Bertaring Lengkung",
+                facts: "Dikenali sebagai Smilodon. Mempunyai gigi taring taring atas sepanjang hampir 28 cm yang digunakan untuk memburu mangsa besar seperti bison purba.",
+                svg: `<svg viewBox="0 0 100 100" class="gallery-svg"><ellipse cx="50" cy="55" rx="28" ry="20" fill="#d97d24"/><circle cx="72" cy="42" r="15" fill="#c66c1b"/><rect x="32" y="65" width="8" height="18" fill="#c66c1b"/><rect x="62" y="62" width="8" height="20" fill="#c66c1b"/><path d="M72,48 L70,62 L74,48" stroke="#fff" stroke-width="3" fill="#fff" stroke-linecap="round"/><circle cx="74" cy="40" r="2" fill="#000"/></svg>`
+            },
+            {
+                id: "pleistosen",
+                title: "❄️ Epok Pleistosen",
+                facts: "Berlangsung antara 2.5 juta hingga 11,700 tahun dahulu. Suhu bumi amat sejuk, kawasan daratan dilitupi glasier besar, dan manusia mula belajar menggunakan api.",
+                svg: `<svg viewBox="0 0 100 100" class="gallery-svg"><polygon points="10,80 35,30 60,80" fill="#a5d6a7" opacity="0.5"/><polygon points="40,80 65,20 90,80" fill="#81d4fa" opacity="0.8"/><polygon points="55,38 65,20 75,38" fill="#fff"/><circle cx="30" cy="25" r="8" fill="#fff" opacity="0.9"/></svg>`
+            },
+            {
+                id: "holosen",
+                title: "🌍 Epok Holosen",
+                facts: "Epok geologi semasa yang menyaksikan perkembangan pesat tamadun manusia, permulaan pertanian moden, serta kestabilan suhu iklim global.",
+                svg: `<svg viewBox="0 0 100 100" class="gallery-svg"><circle cx="50" cy="50" r="35" fill="#1565c0"/><path d="M30,40 Q40,30 55,35 T70,55 T40,65 Z" fill="#2e7d32"/><path d="M45,20 Q60,15 65,25 Z" fill="#2e7d32"/></svg>`
+            },
+            {
+                id: "glacier",
+                title: "🌊 Pengglasieran",
+                facts: "Proses pencairan dan pengaliran bongkah ais gergasi akibat pemanasan bumi. Merubah bentuk fizikal muka bumi secara kekal dan mewujudkan selat serta tasik.",
+                svg: `<svg viewBox="0 0 100 100" class="gallery-svg"><path d="M0,70 Q30,50 60,75 T100,60 L100,100 L0,100 Z" fill="#0288d1"/><path d="M0,50 Q40,65 70,45 T100,55 L100,100 L0,100 Z" fill="#29b6f6" opacity="0.5"/><polygon points="10,20 40,60 0,60" fill="#e0f7fa"/></svg>`
+            }
+        ];
+
+        const illustrationSVGs = {
+            mammoth: galleryData[0].svg,
+            smilodon: galleryData[1].svg,
+            pleistosen: galleryData[2].svg,
+            holosen: galleryData[3].svg,
+            glacier: galleryData[4].svg
+        };
+
+        // --- GAME SYSTEM CONTROL VARIABLE SPACE ---
+        let currentLevel = 0;
+        let score = 0;
+        let lives = 3;
+        let hintsLeft = 3;
+        let timerInterval = null;
+        let timeLeft = 20;
+        let isTimerFrozen = false;
+        let isDoubleScoreActive = false;
+        let playerName = "Pengembara";
+
+        // --- BACKGROUND GRAPHICS ENGINE (Canvas Snow & Crystals) ---
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let snowflakes = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Snowflake {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * -canvas.height;
+                this.radius = Math.random() * 3 + 1;
+                this.speed = Math.random() * 1.5 + 0.5;
+                this.density = Math.random() * 10;
+            }
+            update() {
+                this.y += this.speed;
+                this.x += Math.sin(this.density) * 0.5;
+                if (this.y > canvas.height) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+                ctx.fill();
+            }
+        }
+
+        // Initialize particles
+        for(let i = 0; i < 80; i++) {
+            snowflakes.push(new Snowflake());
+        }
+
+        function drawBackgroundScenery() {
+            // Draw gradient background sky
+            let skyGrad = ctx.createLinearGradient(0,0,0, canvas.height);
+            skyGrad.addColorStop(0, '#0f2027');
+            skyGrad.addColorStop(0.5, '#203a43');
+            skyGrad.addColorStop(1, '#2c5364');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0,0, canvas.width, canvas.height);
+
+            // Draw vector geometric mountain glaciers
+            ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            ctx.lineTo(canvas.width * 0.3, canvas.height * 0.4);
+            ctx.lineTo(canvas.width * 0.6, canvas.height);
+            ctx.fill();
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.beginPath();
+            ctx.moveTo(canvas.width * 0.4, canvas.height);
+            ctx.lineTo(canvas.width * 0.75, canvas.height * 0.3);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.fill();
+        }
+
+        function updateAnimationLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackgroundScenery();
+            
+            // Draw snowflakes
+            snowflakes.forEach(flake => {
+                flake.update();
+                flake.draw();
+            });
+            requestAnimationFrame(updateAnimationLoop);
+        }
+        requestAnimationFrame(updateAnimationLoop);
+
+        // --- SCREEN ROUTING MANAGEMENT ---
+        function changeScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(scr => scr.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // --- GAME LOGIC FLOW INTERNALS ---
+        document.getElementById('btnStartGame').addEventListener('click', () => {
+            const nameInput = document.getElementById('playerNameInput').value.trim();
+            if(nameInput) {
+                playerName = nameInput;
+            } else {
+                playerName = "Penjelajah Masa";
+            }
+            startNewGameSession();
+        });
+
+        function startNewGameSession() {
+            currentLevel = 0;
+            score = 0;
+            lives = 3;
+            hintsLeft = 3;
+            isTimerFrozen = false;
+            isDoubleScoreActive = false;
+            
+            document.getElementById('hintCount').innerText = hintsLeft;
+            document.getElementById('btnHint').disabled = false;
+            
+            updateHUD();
+            changeScreen('screenQuiz');
+            loadQuestion(currentLevel);
+        }
+
+        function updateHUD() {
+            document.getElementById('hudProgress').innerText = `🚪 Pintu: ${currentLevel + 1}/10`;
+            document.getElementById('hudScore').innerText = `🏆 ${score.toString().padStart(3, '0')}`;
+            document.getElementById('hudLives').innerText = "❤️".repeat(lives);
+            
+            const progressPct = ((currentLevel) / questionsData.length) * 100;
+            document.getElementById('progressBar').style.width = `${progressPct}%`;
+        }
+
+        function loadQuestion(index) {
+            if (index >= questionsData.length) {
+                endGameWithVictory();
+                return;
+            }
+
+            document.getElementById('feedbackOverlay').style.display = 'none';
+            const qData = questionsData[index];
+            document.getElementById('questionText').innerText = qData.q;
+            
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+            
+            qData.a.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<span style="font-weight:bold; margin-right:8px;">${String.fromCharCode(65+idx)}.</span> ${choice}`;
+                btn.addEventListener('click', () => handleAnswerSelection(idx));
+                grid.appendChild(btn);
+            });
+
+            // Handle timer resets
+            clearInterval(timerInterval);
+            timeLeft = 20;
+            isTimerFrozen = false;
+            document.getElementById('hudTimer').innerText = `⏱️ ${timeLeft}s`;
+            document.getElementById('hudTimer').style.color = '#ff9f43';
+            
+            timerInterval = setInterval(() => {
+                if(!isTimerFrozen) {
+                    timeLeft--;
+                    document.getElementById('hudTimer').innerText = `⏱️ ${timeLeft}s`;
+                    if (timeLeft <= 5) {
+                        document.getElementById('hudTimer').style.color = '#ff4757';
+                    }
+                    if(timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        handleTimeOut();
+                    }
+                }
+            }, 1000);
+        }
+
+        function handleAnswerSelection(selectedIdx) {
+            clearInterval(timerInterval);
+            const qData = questionsData[currentLevel];
+            const optionButtons = document.querySelectorAll('.option-btn');
+            
+            optionButtons.forEach(btn => btn.disabled = true);
+
+            if (selectedIdx === qData.correct) {
+                // Correct answer pathways
+                AudioEngine.playCorrect();
+                optionButtons[selectedIdx].classList.add('correct');
+                
+                let pointsGained = 10;
+                if(isDoubleScoreActive) {
+                    pointsGained = 20;
+                    isDoubleScoreActive = false;
+                    document.getElementById('powerupIndicator').style.display = 'none';
+                }
+                score += pointsGained;
+                
+                // Roll random powerups engine
+                triggerRandomPowerupCheck();
+                showEducationalFeedback(true, qData);
+            } else {
+                // Incorrect pathways
+                AudioEngine.playWrong();
+                optionButtons[selectedIdx].classList.add('wrong');
+                optionButtons[qData.correct].classList.add('correct');
+                
+                lives--;
+                triggerVisualScreenCrackAndShake();
+                
+                if(isDoubleScoreActive) {
+                    isDoubleScoreActive = false; // expires anyway
+                    document.getElementById('powerupIndicator').style.display = 'none';
+                }
+
+                showEducationalFeedback(false, qData);
+            }
+            
+            updateHUD();
+        }
+
+        function handleTimeOut() {
+            const qData = questionsData[currentLevel];
+            const optionButtons = document.querySelectorAll('.option-btn');
+            optionButtons.forEach(btn => btn.disabled = true);
+            optionButtons[qData.correct].classList.add('correct');
+            
+            lives--;
+            triggerVisualScreenCrackAndShake();
+            updateHUD();
+
+            // Timeout popup mechanics
+            const overlay = document.getElementById('feedbackOverlay');
+            const title = document.getElementById('feedbackTitle');
+            const expText = document.getElementById('feedbackExplanation');
+            const illContainer = document.getElementById('feedbackIllustration');
+
+            title.innerText = "⏰ Masa Tamat!";
+            title.className = "feedback-title fail";
+            illContainer.innerHTML = illustrationSVGs[qData.type] || '';
+            expText.innerHTML = `Masa 20 saat telah tamat.<br><b>Jawapan yang betul ialah:</b> ${qData.a[qData.correct]}.<br><br>${qData.exp}`;
+            
+            overlay.style.display = 'flex';
+            
+            // Auto skip after 3 seconds fallback if user doesn't click
+            let autoTimer = setTimeout(() => {
+                proceedNextQuestion();
+            }, 3000);
+            
+            document.getElementById('btnNextQuestion').onclick = () => {
+                clearTimeout(autoTimer);
+                proceedNextQuestion();
+            };
+        }
+
+        function triggerRandomPowerupCheck() {
+            // 35% chance to roll a powerup on a correct answer
+            if (Math.random() < 0.35) {
+                const rewards = ["FREEZE", "DOUBLE", "LIFE"];
+                const rolled = rewards[Math.floor(Math.random() * rewards.length)];
+                
+                const indicator = document.getElementById('powerupIndicator');
+                
+                if (rolled === "FREEZE") {
+                    isTimerFrozen = true;
+                    indicator.innerText = "🧊 Freeze Time (+10s)";
+                    indicator.style.display = "block";
+                    setTimeout(() => { isTimerFrozen = false; indicator.style.display="none"; }, 10000);
+                } else if (rolled === "DOUBLE") {
+                    isDoubleScoreActive = true;
+                    indicator.innerText = "⭐ Double Score (X2)";
+                    indicator.style.display = "block";
+                } else if (rolled === "LIFE") {
+                    if(lives < 5) {
+                        lives++;
+                        indicator.innerText = "❤️ Extra Life (+1)";
+                        indicator.style.display = "block";
+                        setTimeout(() => { indicator.style.display="none"; }, 2500);
+                    }
+                }
+            }
+        }
+
+        function triggerVisualScreenCrackAndShake() {
+            const vp = document.getElementById('viewport');
+            vp.classList.add('shake');
+            setTimeout(() => vp.classList.remove('shake'), 400);
+
+            const crack = document.getElementById('crackOverlay');
+            crack.style.display = 'block';
+            setTimeout(() => crack.style.display = 'none', 600);
+        }
+
+        function showEducationalFeedback(isCorrect, qData) {
+            const overlay = document.getElementById('feedbackOverlay');
+            const title = document.getElementById('feedbackTitle');
+            const expText = document.getElementById('feedbackExplanation');
+            const illContainer = document.getElementById('feedbackIllustration');
+
+            if(isCorrect) {
+                title.innerText = "✨ Betul!";
+                title.className = "feedback-title success";
+                expText.innerHTML = `Tahniah! Pintu masa terbuka sedikit.<br><br>${qData.exp}`;
+            } else {
+                title.innerText = "💥 Kurang Tepat!";
+                title.className = "feedback-title fail";
+                expText.innerHTML = `Jawapan yang tepat ialah: <b>${qData.a[qData.correct]}</b>.<br><br>${qData.exp}`;
+            }
+
+            illContainer.innerHTML = illustrationSVGs[qData.type] || '';
+            overlay.style.display = 'flex';
+
+            document.getElementById('btnNextQuestion').onclick = () => {
+                proceedNextQuestion();
+            };
+        }
+
+        function proceedNextQuestion() {
+            document.getElementById('feedbackOverlay').style.display = 'none';
+            if(lives <= 0) {
+                endGameWithLoss();
+                return;
+            }
+            currentLevel++;
+            updateHUD();
+            loadQuestion(currentLevel);
+        }
+
+        // --- HINT ENGINE MECHANICS ---
+        document.getElementById('btnHint').addEventListener('click', () => {
+            if(hintsLeft <= 0) return;
+            
+            const qData = questionsData[currentLevel];
+            const optionButtons = document.querySelectorAll('.option-btn');
+            
+            let eliminated = 0;
+            // Scan indices randomly to hide 2 wrong answers
+            let indices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+            
+            for(let idx of indices) {
+                if(idx !== qData.correct && eliminated < 2 && !optionButtons[idx].disabled && optionButtons[idx].style.opacity !== "0.2") {
+                    optionButtons[idx].style.opacity = "0.2";
+                    optionButtons[idx].disabled = true;
+                    eliminated++;
+                }
+            }
+            
+            hintsLeft--;
+            document.getElementById('hintCount').innerText = hintsLeft;
+            if(hintsLeft <= 0) {
+                document.getElementById('btnHint').disabled = true;
+            }
+        });
+
+        // --- RESTART GAME SYSTEM CONTROLLER ---
+        document.getElementById('btnRestartGame').addEventListener('click', () => {
+            startNewGameSession();
+        });
+
+        function endGameWithLoss() {
+            clearInterval(timerInterval);
+            document.getElementById('gameOverScoreText').innerText = `Skor Terakhir Anda: ${score} mata`;
+            saveScoreToLeaderboard();
+            changeScreen('screenGameOver');
+        }
+
+        function endGameWithVictory() {
+            clearInterval(timerInterval);
+            AudioEngine.playVictory();
+            
+            document.getElementById('resPlayerName').innerText = `Pengembara: ${playerName}`;
+            document.getElementById('resScore').innerText = `Skor Keseluruhan: ${score}/100`;
+            
+            let starsStr = "⭐";
+            let performanceStr = "Teruskan Berusaha 💪";
+            
+            if(score >= 90) {
+                starsStr = "⭐⭐⭐";
+                performanceStr = "Pakar Zaman Air Batu 🏆";
+            } else if(score >= 70) {
+                starsStr = "⭐⭐";
+                performanceStr = "Penjelajah Hebat ❄️";
+            } else if(score >= 50) {
+                starsStr = "⭐";
+                performanceStr = "Pengembara Masa 🌍";
+            }
+            
+            document.getElementById('resStars').innerText = starsStr;
+            document.getElementById('resPerformance').innerText = performanceStr;
+            
+            saveScoreToLeaderboard();
+            changeScreen('screenResult');
+        }
+
+        // --- LOCAL STORAGE DATA ENGINE (Leaderboard System) ---
+        function saveScoreToLeaderboard() {
+            let leaderboard = JSON.parse(localStorage.getItem('iceage_leaderboard')) || [];
+            const currentDateStr = new Date().toLocaleDateString('ms-MY');
+            
+            leaderboard.push({
+                name: playerName,
+                score: score,
+                date: currentDateStr
+            });
+            
+            // Sort high score down to low
+            leaderboard.sort((a,b) => b.score - a.score);
+            // Slice off top 10 positions
+            leaderboard = leaderboard.slice(0, 10);
+            
+            localStorage.setItem('iceage_leaderboard', JSON.stringify(leaderboard));
+        }
+
+        function loadAndBuildLeaderboard() {
+            const leaderboard = JSON.parse(localStorage.getItem('iceage_leaderboard')) || [];
+            const tbody = document.querySelector('#leaderboardTable tbody');
+            tbody.innerHTML = '';
+            
+            if(leaderboard.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">Tiada rekod data dijumpai.</td></tr>`;
+                return;
+            }
+
+            leaderboard.forEach((record, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><b>${index + 1}</b></td>
+                    <td>${record.name}</td>
+                    <td style="color:#00f2fe; font-weight:bold;">${record.score}</td>
+                    <td>${record.date}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('btnViewLeaderboard').addEventListener('click', () => {
+            loadAndBuildLeaderboard();
+            changeScreen('screenLeaderboard');
+        });
+
+        document.getElementById('btnLeaderboardBack').addEventListener('click', () => {
+            changeScreen('screenStart');
+        });
+
+        // --- ENCYCLOPEDIA EXTRA SECTION (Bonus Gallery Engine) ---
+        function renderEducationalGallery() {
+            const container = document.getElementById('galleryGrid');
+            container.innerHTML = '';
+            
+            galleryData.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.className = 'gallery-card';
+                card.style.animation = `fadeIn 0.4s ease-out ${idx * 0.1}s both`;
+                card.innerHTML = `
+                    ${item.svg}
+                    <h4>${item.title}</h4>
+                    <p>${item.facts}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        document.getElementById('btnOpenGallery').addEventListener('click', () => {
+            renderEducationalGallery();
+            changeScreen('screenGallery');
+        });
+
+        document.getElementById('btnGalleryBack').addEventListener('click', () => {
+            changeScreen('screenResult');
+        });
+
+        // --- DATA VISUALIZATION RENDERING CANVAS ENGINE (Certificate System) ---
+        function buildCertificateCanvas() {
+            const certCanvas = document.getElementById('certCanvas');
+            const cCtx = certCanvas.getContext('2d');
+            
+            // Background design fill
+            let gradBg = cCtx.createRadialGradient(400, 300, 50, 400, 300, 500);
+            gradBg.addColorStop(0, '#e0f7fa');
+            gradBg.addColorStop(1, '#b2ebf2');
+            cCtx.fillStyle = gradBg;
+            cCtx.fillRect(0, 0, 800, 600);
+            
+            // Draw geometric border frame line
+            cCtx.strokeStyle = '#0072ff';
+            cCtx.lineWidth = 12;
+            cCtx.strokeRect(20, 20, 760, 560);
+            
+            cCtx.strokeStyle = '#00d2ff';
+            cCtx.lineWidth = 3;
+            cCtx.strokeRect(32, 32, 736, 536);
+
+            // Corner snowflake accents
+            cCtx.fillStyle = '#0072ff';
+            cCtx.font = '24px Arial';
+            cCtx.fillText('❄️', 50, 60);
+            cCtx.fillText('❄️', 730, 60);
+            cCtx.fillText('❄️', 50, 550);
+            cCtx.fillText('❄️', 730, 550);
+
+            // Title Header Typography
+            cCtx.textAlign = 'center';
+            cCtx.fillStyle = '#003366';
+            cCtx.font = 'bold 36px Georgia, serif';
+            cCtx.fillText('SIJIL PENCAPAIAN CEMENTIK', 400, 110);
+            
+            cCtx.fillStyle = '#556677';
+            cCtx.font = 'italic 18px Arial';
+            cCtx.fillText('Dengan ini disahkan berkeputusan cemerlang dalam', 400, 160);
+
+            cCtx.fillStyle = '#0072ff';
+            cCtx.font = 'bold 28px Arial';
+            cCtx.fillText('MISI PENYELAMAT ZAMAN AIR BATU', 400, 210);
+
+            // Name text placement line
+            cCtx.fillStyle = '#000000';
+            cCtx.font = 'bold 32px cursive';
+            cCtx.fillText(playerName, 400, 300);
+            
+            cCtx.strokeStyle = '#333';
+            cCtx.lineWidth = 1.5;
+            cCtx.beginPath();
+            cCtx.moveTo(250, 315);
+            cCtx.lineTo(550, 315);
+            cCtx.stroke();
+
+            // Metrical scores computation space
+            let achStr = "Pengembara Masa 🌍";
+            if(score >= 90) achStr = "Pakar Zaman Air Batu 🏆";
+            else if(score >= 70) achStr = "Penjelajah Hebat ❄️";
+
+            cCtx.fillStyle = '#334455';
+            cCtx.font = '20px Arial';
+            cCtx.fillText(`Skor Pencapaian: ${score} / 100`, 400, 370);
+            cCtx.fillText(`Gelaran Kuasa: ${achStr}`, 400, 410);
+
+            // Footer date info stamps
+            const dateStr = new Date().toLocaleDateString('ms-MY');
+            cCtx.font = '16px Arial';
+            cCtx.fillText(`Tarikh Penjelajahan: ${dateStr}`, 400, 480);
+
+            // Bottom decorative seal design
+            cCtx.fillStyle = '#f1c40f';
+            cCtx.beginPath();
+            cCtx.arc(400, 530, 25, 0, Math.PI*2);
+            cCtx.fill();
+            cCtx.fillStyle = '#fff';
+            cCtx.font = 'bold 12px Arial';
+            cCtx.fillText('PASAL', 400, 534);
+        }
+
+        document.getElementById('btnGenerateCert').addEventListener('click', () => {
+            changeScreen('screenCertificate');
+            // Give layout DOM state a micro millisecond window to display completely then render canvas
+            setTimeout(buildCertificateCanvas, 50);
+        });
+
+        document.getElementById('btnDownloadCert').addEventListener('click', () => {
+            const certCanvas = document.getElementById('certCanvas');
+            const dataUrl = certCanvas.toDataURL('image/png');
+            
+            const dummyAnchor = document.createElement('a');
+            dummyAnchor.download = `Sijil_Zaman_Air_Batu_${playerName}.png`;
+            dummyAnchor.href = dataUrl;
+            document.body.appendChild(dummyAnchor);
+            dummyAnchor.click();
+            document.body.removeChild(dummyAnchor);
+        });
+
+        document.getElementById('btnCertBack').addEventListener('click', () => {
+            changeScreen('screenResult');
+        });
+
+        // Initialize Keyboard support for dynamic accessible usage profiles
+        window.addEventListener('keydown', (e) => {
+            // Hotkeys '1', '2', '3', '4' correspond to choosing operational answer alternatives A, B, C, D
+            if(document.getElementById('screenQuiz').classList.contains('active')) {
+                const optionButtons = document.querySelectorAll('.option-btn');
+                if(optionButtons.length >= 4 && !optionButtons[0].disabled) {
+                    if (e.key === '1' || e.key === 'a' || e.key === 'A') handleAnswerSelection(0);
+                    if (e.key === '2' || e.key === 'b' || e.key === 'B') handleAnswerSelection(1);
+                    if (e.key === '3' || e.key === 'c' || e.key === 'C') handleAnswerSelection(2);
+                    if (e.key === '4' || e.key === 'd' || e.key === 'D') handleAnswerSelection(3);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
